@@ -39,6 +39,13 @@ macro (OPENBLACK_SETUP_AND_ADD_JSON_TEST TEST_NAME TEST_SOURCE)
   add_dependencies(${TEST_NAME} ${TEST_NAME}_scenarios)
 endmacro ()
 
+# Pure VM test over in-memory bytecode; needs neither the game library nor mock
+# game data.
+add_executable(test_lhvm test_lhvm.cpp)
+target_link_libraries(test_lhvm PRIVATE GTest::gtest_main ScriptLibrary)
+set_property(TARGET test_lhvm PROPERTY FOLDER "tests")
+add_test(NAME test_lhvm COMMAND test_lhvm)
+
 openblack_setup_and_add_test(test_game_initialize test_game_initialize.cpp)
 openblack_setup_and_add_test(test_load_scene test_load_scene.cpp)
 openblack_setup_and_add_test(test_fixed test_fixed.cpp)

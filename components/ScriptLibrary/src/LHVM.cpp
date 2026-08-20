@@ -342,6 +342,9 @@ void LHVM::LookIn(const ScriptType allowedScriptTypesMask)
 			}
 			else if (task.waitingTaskId == 0)
 			{
+				// _currentTask is only set inside CpuLoop, so it must be set here for
+				// GetExceptionHandlersCount and GetCurrentExceptionHandlerIp to see this task
+				_currentTask = &task;
 				task.currentExceptionHandlerIndex = 0;
 				if (GetExceptionHandlersCount() > 0)
 				{
@@ -350,6 +353,7 @@ void LHVM::LookIn(const ScriptType allowedScriptTypesMask)
 					task.inExceptionHandler = true;
 					CpuLoop(task);
 				}
+				_currentTask = nullptr;
 			}
 		}
 	}
@@ -859,6 +863,20 @@ void LHVM::Opcode05Sys(VMTask& /*task*/, const VMInstruction& instruction)
 			InvokeNativeCallEnterCallback(id);
 			func.impl();
 			InvokeNativeCallExitCallback(id);
+			// Partially implemented natives may not consume their declared arguments
+			// or produce their declared results; rebalance so they cannot leak values
+			// onto the task stack or starve the caller. Natives that pop or push more
+			// than declared (e.g. variadic ones) are left untouched.
+			const auto popped = static_cast<int32_t>(_currentStack->popCount);
+			const auto pushed = _currentStack->pushCount;
+			for (int32_t i = popped; i < func.stackIn; i++)
+			{
+				Pop();
+			}
+			for (uint32_t i = pushed; i < func.stackOut; i++)
+			{
+				Pushf(0.0f);
+			}
 		}
 		else // if impl not provided, then just adjust the stack
 		{
