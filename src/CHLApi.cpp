@@ -31,6 +31,7 @@
 #include "ECS/Registry.h"
 #include "ECS/Systems/HandSystemInterface.h"
 #include "Enums.h"
+#include "Game.h"
 #include "Locator.h"
 #include "ScriptHeaders/ScriptEnums.h"
 
@@ -440,8 +441,10 @@ void Random() // 028 RANDOM
 
 void DllGettime() // 029 DLL_GETTIME
 {
-	// TODO(Daniels118): need a way to access Game::GetTurn()
-	// Pushf(static_cast<float>(_turnCount) / 10.0f); // TODO(Daniels118): should it be divided by 10 or not?
+	// Game turns are 100ms, so 10 turns per in-game second
+	// TODO(Daniels118): should it be divided by 10 or not?
+	const auto* game = Game::Instance();
+	Pushf(game != nullptr ? static_cast<float>(game->GetTurn()) / 10.0f : 0.0f);
 }
 
 void StartCameraControl() // 030 START_CAMERA_CONTROL

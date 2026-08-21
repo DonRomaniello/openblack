@@ -9,6 +9,8 @@
 
 #include "Game.h"
 
+#include <cstdlib>
+
 #include <string>
 
 #include <LHVM.h>
@@ -794,11 +796,30 @@ bool Game::Run() noexcept
 	{
 		auto& chlapi = Locator::chlapi::value();
 		auto& lhvm = Locator::vm::value();
-		lhvm.Initialise(&chlapi.GetFunctionsTable(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+		const auto errorCallback = [](lhvm::ErrorCode code, const std::string v0, uint32_t v1) {
+			const auto index = static_cast<size_t>(code);
+			const auto& message = index < lhvm::k_ErrorMsg.size() ? lhvm::k_ErrorMsg.at(index) : "Unknown error";
+			if (!v0.empty())
+			{
+				SPDLOG_LOGGER_ERROR(spdlog::get("scripting"), "LHVM error: {} ({})", message, v0);
+			}
+			else
+			{
+				SPDLOG_LOGGER_ERROR(spdlog::get("scripting"), "LHVM error: {} ({})", message, v1);
+			}
+		};
+		lhvm.Initialise(&chlapi.GetFunctionsTable(), nullptr, nullptr, nullptr, errorCallback, nullptr, nullptr);
 		try
 		{
-			lhvm.LoadBinary(fileSystem.ReadAll(challengePath));
-			lhvm.StartScript("LandControlAll", lhvm::ScriptType::All);
+			if (lhvm.LoadBinary(fileSystem.ReadAll(challengePath)) != EXIT_SUCCESS)
+			{
+				SPDLOG_LOGGER_ERROR(spdlog::get("game"), "Failed to load challenge file at {}: unsupported version or format",
+				                    (fileSystem.GetGamePath() / challengePath).generic_string());
+			}
+			else
+			{
+				lhvm.StartScript("LandControlAll", lhvm::ScriptType::All);
+			}
 		}
 		catch (const std::runtime_error& err)
 		{
